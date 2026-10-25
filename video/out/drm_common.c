@@ -1374,6 +1374,33 @@ double vo_drm_get_display_fps(struct vo_drm_state *drm)
     return mode_get_Hz(&drm->mode.mode);
 }
 
+struct hdr_output_metadata vo_drm_hdr_output_metadata(const struct pl_color_space *color)
+{
+    const struct pl_hdr_metadata *hdr = &color->hdr;
+    return (struct hdr_output_metadata) {
+        .metadata_type = HDMI_STATIC_METADATA_TYPE1,
+        .hdmi_metadata_type1.metadata_type = HDMI_STATIC_METADATA_TYPE1,
+
+        .hdmi_metadata_type1.eotf = eotf_map[color->transfer],
+
+        .hdmi_metadata_type1.display_primaries[0].x = lrintf(hdr->prim.red.x * DRM_PRIM_FACTOR),
+        .hdmi_metadata_type1.display_primaries[0].y = lrintf(hdr->prim.red.y * DRM_PRIM_FACTOR),
+        .hdmi_metadata_type1.display_primaries[1].x = lrintf(hdr->prim.green.x * DRM_PRIM_FACTOR),
+        .hdmi_metadata_type1.display_primaries[1].y = lrintf(hdr->prim.green.y * DRM_PRIM_FACTOR),
+        .hdmi_metadata_type1.display_primaries[2].x = lrintf(hdr->prim.blue.x * DRM_PRIM_FACTOR),
+        .hdmi_metadata_type1.display_primaries[2].y = lrintf(hdr->prim.blue.y * DRM_PRIM_FACTOR),
+
+        .hdmi_metadata_type1.white_point.x = lrintf(hdr->prim.white.x * DRM_PRIM_FACTOR),
+        .hdmi_metadata_type1.white_point.y = lrintf(hdr->prim.white.y * DRM_PRIM_FACTOR),
+
+        .hdmi_metadata_type1.min_display_mastering_luminance = lrintf(hdr->min_luma * DRM_MIN_LUMA_FACTOR),
+        .hdmi_metadata_type1.max_display_mastering_luminance = hdr->max_luma,
+
+        .hdmi_metadata_type1.max_cll = hdr->max_cll,
+        .hdmi_metadata_type1.max_fall = hdr->max_fall,
+    };
+}
+
 void vo_drm_set_color(struct vo *vo, struct pl_color_space *color)
 {
     struct vo_drm_state *drm = vo->drm;
@@ -1397,29 +1424,7 @@ void vo_drm_set_colorspace_blob(struct vo *vo, struct pl_color_space *color)
                      DRM_MODE_COLORIMETRY_BT2020_RGB : DRM_MODE_COLORIMETRY_DEFAULT;
     drm_object_set_property(atomic_ctx->request, atomic_ctx->connector, "Colorspace", colorspace);
 
-    const struct pl_hdr_metadata *hdr = &color->hdr;
-    struct hdr_output_metadata metadata = {
-        .metadata_type = HDMI_STATIC_METADATA_TYPE1,
-        .hdmi_metadata_type1.metadata_type = HDMI_STATIC_METADATA_TYPE1,
-
-        .hdmi_metadata_type1.eotf = eotf_map[color->transfer],
-
-        .hdmi_metadata_type1.display_primaries[0].x = lrintf(hdr->prim.red.x * DRM_PRIM_FACTOR),
-        .hdmi_metadata_type1.display_primaries[0].y = lrintf(hdr->prim.red.y * DRM_PRIM_FACTOR),
-        .hdmi_metadata_type1.display_primaries[1].x = lrintf(hdr->prim.green.x * DRM_PRIM_FACTOR),
-        .hdmi_metadata_type1.display_primaries[1].y = lrintf(hdr->prim.green.y * DRM_PRIM_FACTOR),
-        .hdmi_metadata_type1.display_primaries[2].x = lrintf(hdr->prim.blue.x * DRM_PRIM_FACTOR),
-        .hdmi_metadata_type1.display_primaries[2].y = lrintf(hdr->prim.blue.y * DRM_PRIM_FACTOR),
-
-        .hdmi_metadata_type1.white_point.x = lrintf(hdr->prim.white.x * DRM_PRIM_FACTOR),
-        .hdmi_metadata_type1.white_point.y = lrintf(hdr->prim.white.y * DRM_PRIM_FACTOR),
-
-        .hdmi_metadata_type1.min_display_mastering_luminance = lrintf(hdr->min_luma * DRM_MIN_LUMA_FACTOR),
-        .hdmi_metadata_type1.max_display_mastering_luminance = hdr->max_luma,
-
-        .hdmi_metadata_type1.max_cll = hdr->max_cll,
-        .hdmi_metadata_type1.max_fall = hdr->max_fall,
-    };
+    struct hdr_output_metadata metadata = vo_drm_hdr_output_metadata(color);
     drmModeCreatePropertyBlob(drm->fd, &metadata, sizeof(metadata), &drm->hdr.blob_id);
     drm_object_set_property(atomic_ctx->request, atomic_ctx->connector, "HDR_OUTPUT_METADATA", drm->hdr.blob_id);
 }
