@@ -70,9 +70,15 @@ Enable HDR on the monitor first:
 
 Then run mpv with `--vo=gpu-next` and `--target-colorspace-hint=yes`:
 
-    mpv --vo=gpu-next --target-colorspace-hint=yes video.mkv
+    X_ENABLE_30BIT_VISUAL=1 mpv --vo=gpu-next --target-colorspace-hint=yes video.mkv
 
-To make this the default, add the options to `~/.config/mpv/mpv.conf`:
+[This Xorg fork](https://github.com/dec05eba/xserver) only offers the 30-bit
+visual to programs started with `X_ENABLE_30BIT_VISUAL=1`. Without it mpv tone
+maps the video to SDR. Set it only for mpv, for example with
+`alias mpv='X_ENABLE_30BIT_VISUAL=1 mpv'`, and not for the whole session, since
+some programs show wrong colors when the 30-bit visual is offered.
+
+To make the options the default, add them to `~/.config/mpv/mpv.conf`:
 
     vo=gpu-next
     target-colorspace-hint=yes
